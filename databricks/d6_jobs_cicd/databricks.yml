@@ -1,0 +1,41 @@
+bundle:
+  name: d6_claims_ingest
+
+variables:
+  catalog:
+    description: Unity Catalog catalog to write to
+    default: claims_lab
+
+resources:
+  jobs:
+    d6_claims_ingest_bundle:
+      name: d6_claims_ingest_bundle
+      parameters:
+        - name: catalog
+          default: ${var.catalog}
+
+      schedule:
+        quartz_cron_expression: "0 0 6 * * ?"      # every day at 06:00
+        timezone_id: America/Chicago
+
+      email_notifications:
+        on_failure:
+          - ${workspace.current_user.userName}
+
+      tasks:
+        - task_key: ingest
+          notebook_task:
+            notebook_path: ./01_ingest.ipynb
+
+        - task_key: quality_gate
+          depends_on:
+            - task_key: ingest
+          notebook_task:
+            notebook_path: ./02_quality_gate.ipynb
+
+targets:
+  dev:
+    mode: development
+    default: true
+    workspace:
+      host: https://dbc-3e019fd0-471c.cloud.databricks.com
